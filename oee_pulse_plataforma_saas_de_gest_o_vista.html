@@ -1,0 +1,2324 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OEE Pulse • Plataforma SaaS de Gestão à Vista</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #f8fafc;
+      color: #0f172a;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.25); }
+    }
+    .pulse-dot {
+      animation: pulseDot 1.6s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex bg-[#f8fafc] text-slate-900 antialiased selection:bg-blue-600 selection:text-white">
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-[70] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Modal de Confirmação SaaS -->
+  <div id="confirmModal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-6">
+      <div class="flex items-start gap-3.5">
+        <div id="confirmIconWrap" class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/>
+          </svg>
+        </div>
+        <div>
+          <h3 id="confirmTitle" class="text-base font-bold text-slate-900">Confirmar ação</h3>
+          <p id="confirmMessage" class="text-sm text-slate-600 mt-1 leading-relaxed">Deseja prosseguir?</p>
+        </div>
+      </div>
+      <div class="mt-6 flex justify-end gap-2.5">
+        <button id="confirmCancelBtn" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">Cancelar</button>
+        <button id="confirmOkBtn" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 shadow-xs transition">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal SaaS: Adicionar / Cadastrar Máquina -->
+  <div id="machineModal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17L17.25 21A2.652 2.652 0 0021 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 11-3.586-3.586l6.837-5.63"/>
+            </svg>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Cadastrar Novo Equipamento</h3>
+            <p class="text-xs text-slate-500">Configure o ativo industrial para monitoramento OEE</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeMachineModal()" class="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <form id="modalMachineForm" class="p-6 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="sm:col-span-2">
+            <label for="modalMachineName" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Nome da Máquina *</label>
+            <input id="modalMachineName" type="text" required placeholder="Ex.: Injetora Hidráulica 05" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label for="modalMachineCode" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Código / Tag</label>
+            <input id="modalMachineCode" type="text" placeholder="Ex.: INJ-05" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+        <div>
+          <label for="modalMachineRate" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Velocidade Nominal Padrão (peças/hora) *</label>
+          <input id="modalMachineRate" type="number" min="1" step="1" value="120" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <p class="text-[11px] text-slate-500 mt-1">Utilizada como referência teórica 100% para cálculo do índice de Performance/Velocidade.</p>
+        </div>
+        <div class="pt-3 border-t border-slate-100 flex justify-end gap-2.5">
+          <button type="button" onclick="closeMachineModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">Cancelar</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-xs transition">Salvar Equipamento</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Backdrop Mobile da Sidebar -->
+  <div id="sidebarBackdrop" class="fixed inset-0 z-30 bg-slate-950/60 backdrop-blur-xs hidden lg:hidden" onclick="toggleSidebar(false)"></div>
+
+  <!-- =========================================================================
+       SIDEBAR FIXA LATERAL ESQUERDA (260px)
+  ========================================================================== -->
+  <aside id="appSidebar" class="fixed inset-y-0 left-0 z-40 w-[260px] bg-[#0f172a] text-slate-300 border-r border-slate-800/80 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out">
+    
+    <!-- Topo da Sidebar: Marca SaaS -->
+    <div>
+      <div class="h-16 px-5 flex items-center justify-between border-b border-slate-800/90">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center shadow-md shadow-blue-950/50 shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/>
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="text-base font-extrabold tracking-tight text-white">OEE Pulse</span>
+              <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-400/20">PRO</span>
+            </div>
+            <p class="text-[11px] text-slate-400 font-medium leading-none mt-0.5">Gestão à Vista Industrial</p>
+          </div>
+        </div>
+        <button type="button" onclick="toggleSidebar(false)" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Navegação por Seções -->
+      <div class="px-3.5 py-5 space-y-6 overflow-y-auto max-h-[calc(100vh-230px)]">
+        
+        <!-- Seção 1: VISÃO GERAL -->
+        <div>
+          <p class="px-3 text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-2">Visão Geral</p>
+          <nav class="space-y-1">
+            <button type="button" data-view="dashboard" class="nav-item active w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold transition bg-blue-600 text-white shadow-xs">
+              <span class="flex items-center gap-3">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"/>
+                </svg>
+                <span>Dashboard OEE</span>
+              </span>
+              <span id="sidebarOeeBadge" class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-white/15 text-white tabular-nums">0%</span>
+            </button>
+
+            <button type="button" data-view="live" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/70 transition">
+              <span class="flex items-center gap-3">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9.348 14.651a3.75 3.75 0 010-5.303m5.304 0a3.75 3.75 0 010 5.303m-7.425 2.122a6.75 6.75 0 010-9.546m9.546 0a6.75 6.75 0 010 9.546M5.106 18.894c-3.808-3.808-3.808-9.98 0-13.789m13.788 0c3.808 3.808 3.808 9.981 0 13.79M12 12h.008v.007H12V12zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z"/>
+                </svg>
+                <span>Monitoramento ao Vivo</span>
+              </span>
+              <span id="sidebarStoppedBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-500 text-white tabular-nums hidden">0</span>
+            </button>
+          </nav>
+        </div>
+
+        <!-- Seção 2: OPERAÇÃO & DADOS -->
+        <div>
+          <p class="px-3 text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-2">Operação & Dados</p>
+          <nav class="space-y-1">
+            <button type="button" data-view="operator" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/70 transition">
+              <span class="flex items-center gap-3">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10"/>
+                </svg>
+                <span>Painel do Operador</span>
+              </span>
+            </button>
+
+            <button type="button" data-view="history" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/70 transition">
+              <span class="flex items-center gap-3">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                <span>Histórico & Auditoria</span>
+              </span>
+              <span id="sidebarHistoryBadge" class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-800 text-slate-300 tabular-nums">0</span>
+            </button>
+
+            <button type="button" data-view="machines" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/70 transition">
+              <span class="flex items-center gap-3">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M10.343 3.94c.09-.542.56-.94 1.11-.94h1.093c.55 0 1.02.398 1.11.94l.149.894c.07.424.384.764.78.93.398.164.855.142 1.205-.108l.737-.527a1.125 1.125 0 011.45.12l.773.774c.39.389.44 1.002.12 1.45l-.527.737c-.25.35-.272.806-.107 1.204.165.397.505.71.93.78l.893.15c.543.09.94.56.94 1.109v1.094c0 .55-.397 1.02-.94 1.11l-.893.149c-.425.07-.765.383-.93.78-.165.398-.143.854.107 1.204l.527.738c.32.447.269 1.06-.12 1.45l-.774.773a1.125 1.125 0 01-1.449.12l-.738-.527c-.35-.25-.806-.272-1.203-.107-.397.165-.71.505-.781.929l-.149.894c-.09.542-.56.94-1.11.94h-1.094c-.55 0-1.019-.398-1.11-.94l-.148-.894c-.071-.424-.384-.764-.781-.93-.398-.164-.854-.142-1.204.108l-.738.527c-.447.32-1.06.269-1.45-.12l-.773-.774a1.125 1.125 0 01-.12-1.45l.527-.737c.25-.35.273-.806.108-1.204-.165-.397-.505-.71-.93-.78l-.894-.15c-.542-.09-.94-.56-.94-1.109v-1.094c0-.55.398-1.02.94-1.11l.894-.149c.424-.07.765-.383.93-.78.165-.398.143-.854-.107-1.204l-.527-.738a1.125 1.125 0 01.12-1.45l.773-.773a1.125 1.125 0 011.45-.12l.737.527c.35.25.807.272 1.204.107.397-.165.71-.505.78-.929l.15-.894z"/>
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                </svg>
+                <span>Máquinas & Linhas</span>
+              </span>
+              <span id="sidebarMachinesBadge" class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-800 text-slate-300 tabular-nums">4</span>
+            </button>
+          </nav>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Base da Sidebar: Status e Ações Rápidas -->
+    <div class="p-3.5 border-t border-slate-800/90 space-y-2.5 bg-slate-900/60">
+      <div class="px-3 py-2.5 rounded-xl bg-slate-800/70 border border-slate-700/70">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 pulse-dot shrink-0"></span>
+          <span class="text-xs font-semibold text-slate-200">Sincronização Local Ativa</span>
+        </div>
+        <p class="text-[11px] text-slate-400 mt-1">Chave: <code class="text-slate-300">...dados_v2</code></p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" onclick="openMachineModal()" class="px-2.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition flex items-center justify-center gap-1">
+          <span>+ Máquina</span>
+        </button>
+        <button type="button" id="resetDemoBtn" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-semibold transition flex items-center justify-center gap-1" title="Restaurar dados iniciais de demonstração">
+          <span>Reset Demo</span>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- =========================================================================
+       ÁREA DIREITA: TOPBAR FIXA + CONTEÚDO PRINCIPAL FLUIDO
+  ========================================================================== -->
+  <div class="flex-1 lg:pl-[260px] flex flex-col min-w-0">
+
+    <!-- Topbar Superior Fixa (64px) -->
+    <header class="sticky top-0 z-20 h-16 bg-white/95 backdrop-blur-xs border-b border-slate-200 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <button type="button" onclick="toggleSidebar(true)" class="lg:hidden p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100" aria-label="Abrir menu">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"/>
+          </svg>
+        </button>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 text-xs text-slate-400 font-medium">
+            <span>Planta Industrial</span>
+            <span>/</span>
+            <span id="topbarBreadcrumb" class="text-blue-600 font-semibold">Dashboard OEE</span>
+          </div>
+          <h1 id="topbarTitle" class="text-base sm:text-lg font-extrabold text-slate-900 truncate leading-tight">Dashboard Executivo de OEE</h1>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5 sm:gap-3 shrink-0">
+        <div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-600 tabular-nums">
+          <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+          <span id="liveClock">--:--:--</span>
+        </div>
+
+        <button type="button" onclick="switchView('operator')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow-xs transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
+          </svg>
+          <span class="hidden sm:inline">Registrar Apontamento</span>
+          <span class="sm:hidden">Apontar</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+      <!-- =====================================================================
+           VIEW 1: DASHBOARD OEE (VISÃO EXECUTIVA)
+      ====================================================================== -->
+      <section id="view-dashboard" class="space-y-6">
+
+        <!-- Barra de Filtros Globais -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5">
+          <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 01-.659 1.591l-5.432 5.432a2.25 2.25 0 00-.659 1.591v2.927a2.25 2.25 0 01-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 00-.659-1.591L3.659 7.409A2.25 2.25 0 013 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0112 3z"/>
+                </svg>
+              </div>
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">Filtros Analíticos</h2>
+                <p id="filterSummaryText" class="text-xs text-slate-500">Todos os turnos, operadores e máquinas</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 flex-1 xl:max-w-3xl">
+              <div>
+                <label for="filterShift" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Turno</label>
+                <select id="filterShift" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  <option value="ALL">Todos os Turnos</option>
+                  <option value="1º Turno">1º Turno (Manhã)</option>
+                  <option value="2º Turno">2º Turno (Tarde)</option>
+                  <option value="3º Turno">3º Turno (Noite)</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="filterOperator" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Operador</label>
+                <select id="filterOperator" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  <option value="ALL">Todos os Operadores</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="filterMachine" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Máquina</label>
+                <select id="filterMachine" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                  <option value="ALL">Todas as Máquinas</option>
+                </select>
+              </div>
+
+              <div class="flex items-end">
+                <button id="clearFiltersBtn" type="button" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-sm font-semibold transition flex items-center justify-center gap-1.5">
+                  <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                  </svg>
+                  <span>Limpar Filtros</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4 Cards de KPIs Principais -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <!-- KPI 1: OEE Global -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">OEE Global</span>
+                <div class="flex items-baseline gap-2 mt-1.5">
+                  <span id="kpiOeeValue" class="text-3xl font-extrabold tabular-nums text-slate-900">0,0%</span>
+                  <span id="kpiOeeBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">--</span>
+                </div>
+              </div>
+              <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+              </div>
+            </div>
+            <div class="mt-4">
+              <div class="flex justify-between text-[11px] font-medium text-slate-500 mb-1">
+                <span>Meta Classe Mundial: 85%</span>
+                <span id="kpiOeeRecords">0 turnos</span>
+              </div>
+              <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div id="kpiOeeBar" class="h-full bg-blue-600 rounded-full transition-all duration-500" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- KPI 2: Disponibilidade -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Disponibilidade</span>
+                <div class="flex items-baseline gap-2 mt-1.5">
+                  <span id="kpiAvailValue" class="text-3xl font-extrabold tabular-nums text-slate-900">0,0%</span>
+                  <span id="kpiAvailBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">--</span>
+                </div>
+              </div>
+              <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+              </div>
+            </div>
+            <div class="mt-4">
+              <div class="flex justify-between text-[11px] font-medium text-slate-500 mb-1">
+                <span id="kpiAvailSub1">Operando: 0 min</span>
+                <span id="kpiAvailSub2" class="text-rose-600 font-semibold">Parado: 0 min</span>
+              </div>
+              <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div id="kpiAvailBar" class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- KPI 3: Velocidade / Performance -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Velocidade / Perf.</span>
+                <div class="flex items-baseline gap-2 mt-1.5">
+                  <span id="kpiPerfValue" class="text-3xl font-extrabold tabular-nums text-slate-900">0,0%</span>
+                  <span id="kpiPerfBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">--</span>
+                </div>
+              </div>
+              <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/>
+                </svg>
+              </div>
+            </div>
+            <div class="mt-4">
+              <div class="flex justify-between text-[11px] font-medium text-slate-500 mb-1">
+                <span id="kpiPerfSub1">Real: 0 pç/h</span>
+                <span id="kpiPerfSub2">Meta: 0 pç/h</span>
+              </div>
+              <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div id="kpiPerfBar" class="h-full bg-amber-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- KPI 4: Qualidade -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Qualidade</span>
+                <div class="flex items-baseline gap-2 mt-1.5">
+                  <span id="kpiQualValue" class="text-3xl font-extrabold tabular-nums text-slate-900">0,0%</span>
+                  <span id="kpiQualBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">--</span>
+                </div>
+              </div>
+              <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+              </div>
+            </div>
+            <div class="mt-4">
+              <div class="flex justify-between text-[11px] font-medium text-slate-500 mb-1">
+                <span id="kpiQualSub1" class="text-emerald-700 font-semibold">Boas: 0 pç</span>
+                <span id="kpiQualSub2" class="text-rose-600 font-semibold">Refugo: 0 pç</span>
+              </div>
+              <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div id="kpiQualBar" class="h-full bg-indigo-600 rounded-full transition-all duration-500" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Resumo Rápido de Volume -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="bg-white rounded-xl border border-slate-200 px-5 py-3.5 flex items-center justify-between">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total de Peças Boas</span>
+              <p id="volGoodPieces" class="text-2xl font-extrabold text-emerald-600 tabular-nums mt-0.5">0 un.</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-bold">APROVADAS</span>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 px-5 py-3.5 flex items-center justify-between">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total de Refugos</span>
+              <p id="volDefectPieces" class="text-2xl font-extrabold text-rose-600 tabular-nums mt-0.5">0 un.</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold">DEFEITUOSAS</span>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 px-5 py-3.5 flex items-center justify-between">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Tempo Total de Paradas</span>
+              <p id="volTotalDowntime" class="text-2xl font-extrabold text-slate-900 tabular-nums mt-0.5">0 min</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">INDISPONÍVEL</span>
+          </div>
+        </div>
+
+        <!-- Grid de 4 Gráficos Interativos (Chart.js) -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- Gráfico 1: Radar Chart -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 flex flex-col">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Pilares do OEE vs. Benchmark Classe Mundial</h3>
+                <p class="text-xs text-slate-500">Comparativo entre desempenho atual e meta de 85%</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-xs font-bold">Radar</span>
+            </div>
+            <div class="relative h-64 w-full flex-1">
+              <canvas id="chartOeePillars"></canvas>
+            </div>
+          </div>
+
+          <!-- Gráfico 2: Stacked Bar Chart -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 flex flex-col">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Peças Boas vs. Peças Defeituosas por Máquina</h3>
+                <p class="text-xs text-slate-500">Volume aprovado e índice de refugo por equipamento</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-bold">Barras Empilhadas</span>
+            </div>
+            <div class="relative h-64 w-full flex-1">
+              <canvas id="chartProductionByMachine"></canvas>
+            </div>
+          </div>
+
+          <!-- Gráfico 3: Line/Area Chart -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 flex flex-col">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Evolução Temporal dos Indicadores</h3>
+                <p class="text-xs text-slate-500">Tendência de OEE, Disponibilidade, Velocidade e Qualidade</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold">Linha & Área</span>
+            </div>
+            <div class="relative h-64 w-full flex-1">
+              <canvas id="chartOeeTrend"></canvas>
+            </div>
+          </div>
+
+          <!-- Gráfico 4: Pareto Horizontal Bar Chart -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 flex flex-col">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Pareto: Top Motivos de Parada (Minutos)</h3>
+                <p class="text-xs text-slate-500">Principais causas de indisponibilidade acumuladas</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold">Pareto</span>
+            </div>
+            <div class="relative h-64 w-full flex-1">
+              <canvas id="chartStopsPareto"></canvas>
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- =====================================================================
+           VIEW 2: MONITORAMENTO AO VIVO (CHÃO DE FÁBRICA)
+      ====================================================================== -->
+      <section id="view-live" class="hidden space-y-6">
+        <!-- Contadores de Status -->
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Total de Máquinas</span>
+              <p id="liveTotalMachines" class="text-2xl font-extrabold text-slate-900 tabular-nums mt-0.5">0</p>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-xs">PLANTA</div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Em Operação</span>
+              <p id="liveRunningMachines" class="text-2xl font-extrabold text-emerald-600 tabular-nums mt-0.5">0</p>
+            </div>
+            <span class="w-3.5 h-3.5 rounded-full bg-emerald-500"></span>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Paradas Agora</span>
+              <p id="liveStoppedMachines" class="text-2xl font-extrabold text-rose-600 tabular-nums mt-0.5">0</p>
+            </div>
+            <span class="w-3.5 h-3.5 rounded-full bg-rose-500 pulse-dot"></span>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">MTTR Médio Geral</span>
+              <p id="liveMttrAvg" class="text-2xl font-extrabold text-slate-900 tabular-nums mt-0.5">00:00:00</p>
+            </div>
+            <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold text-xs">MTTR</div>
+          </div>
+        </div>
+
+        <!-- Grid de Máquinas em Tempo Real -->
+        <div id="liveMachinesGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5"></div>
+      </section>
+
+      <!-- =====================================================================
+           VIEW 3: PAINEL DO OPERADOR (APONTAMENTO & PARADAS)
+      ====================================================================== -->
+      <section id="view-operator" class="hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          
+          <!-- Coluna 1 (7 col): Apontamento de Produção do Turno -->
+          <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6">
+            <div class="flex items-center gap-3 mb-5 pb-4 border-b border-slate-100">
+              <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25z"/>
+                </svg>
+              </div>
+              <div>
+                <h2 class="text-base font-extrabold text-slate-900">Apontamento de Produção do Turno</h2>
+                <p class="text-xs text-slate-500">Insira as quantidades produzidas e tempos para cálculo automático do OEE</p>
+              </div>
+            </div>
+
+            <form id="productionForm" class="space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label for="prodWorker" class="block text-xs font-bold text-slate-700 mb-1.5">Operador *</label>
+                  <input id="prodWorker" type="text" required placeholder="Ex.: Carlos Silva" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+
+                <div>
+                  <label for="prodShift" class="block text-xs font-bold text-slate-700 mb-1.5">Turno *</label>
+                  <select id="prodShift" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="1º Turno">1º Turno (06:00 - 14:00)</option>
+                    <option value="2º Turno">2º Turno (14:00 - 22:00)</option>
+                    <option value="3º Turno">3º Turno (22:00 - 06:00)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label for="prodMachine" class="block text-xs font-bold text-slate-700 mb-1.5">Máquina *</label>
+                  <select id="prodMachine" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label for="prodPlannedMin" class="block text-xs font-bold text-slate-700 mb-1.5">Tempo Programado (min) *</label>
+                  <input id="prodPlannedMin" type="number" min="1" max="1440" value="480" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+
+                <div>
+                  <div class="flex items-center justify-between mb-1.5">
+                    <label for="prodDowntimeMin" class="block text-xs font-bold text-slate-700">Parada Não Planejada (min)</label>
+                    <button type="button" id="syncDowntimeBtn" class="text-[11px] font-bold text-blue-600 hover:text-blue-800 underline">Importar paradas</button>
+                  </div>
+                  <input id="prodDowntimeMin" type="number" min="0" max="1440" value="0" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+
+                <div>
+                  <label for="prodNominalRate" class="block text-xs font-bold text-slate-700 mb-1.5">Velocidade Nominal (pç/h) *</label>
+                  <input id="prodNominalRate" type="number" min="1" value="100" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+              </div>
+
+              <!-- Peças Boas e Peças Defeituosas -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200">
+                <div>
+                  <label for="prodGoodPieces" class="block text-xs font-bold text-emerald-800 mb-1.5">Peças Boas Produzidas (unid.) *</label>
+                  <input id="prodGoodPieces" type="number" min="0" step="1" required placeholder="Ex.: 720" class="w-full px-3.5 py-2.5 rounded-xl border border-emerald-300 bg-white text-base font-bold text-emerald-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                </div>
+
+                <div>
+                  <label for="prodDefectPieces" class="block text-xs font-bold text-rose-800 mb-1.5">Peças Defeituosas / Refugo (unid.) *</label>
+                  <input id="prodDefectPieces" type="number" min="0" step="1" value="0" required placeholder="Ex.: 12" class="w-full px-3.5 py-2.5 rounded-xl border border-rose-300 bg-white text-base font-bold text-rose-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-rose-500" />
+                </div>
+              </div>
+
+              <div>
+                <label for="prodNotes" class="block text-xs font-bold text-slate-700 mb-1.5">Observações do Turno (Opcional)</label>
+                <input id="prodNotes" type="text" placeholder="Ex.: Troca de lote realizada sem intercorrências..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              </div>
+
+              <!-- Card de Prévia em Tempo Real -->
+              <div class="rounded-2xl bg-slate-900 text-white p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-blue-300">Prévia em Tempo Real</span>
+                  <p class="text-xs text-slate-400">Indicadores calculados antes de salvar</p>
+                </div>
+                <div class="grid grid-cols-4 gap-3 text-center tabular-nums">
+                  <div class="bg-slate-800/90 px-2.5 py-2 rounded-xl">
+                    <span class="block text-[10px] text-slate-400">DISP.</span>
+                    <strong id="previewAvail" class="text-sm font-bold text-emerald-400">0,0%</strong>
+                  </div>
+                  <div class="bg-slate-800/90 px-2.5 py-2 rounded-xl">
+                    <span class="block text-[10px] text-slate-400">VELOC.</span>
+                    <strong id="previewPerf" class="text-sm font-bold text-amber-400">0,0%</strong>
+                  </div>
+                  <div class="bg-slate-800/90 px-2.5 py-2 rounded-xl">
+                    <span class="block text-[10px] text-slate-400">QUALID.</span>
+                    <strong id="previewQual" class="text-sm font-bold text-indigo-400">0,0%</strong>
+                  </div>
+                  <div class="bg-blue-600 px-2.5 py-2 rounded-xl">
+                    <span class="block text-[10px] text-blue-100">OEE</span>
+                    <strong id="previewOee" class="text-sm font-extrabold text-white">0,0%</strong>
+                  </div>
+                </div>
+              </div>
+
+              <button type="submit" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-xs transition inline-flex items-center justify-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/>
+                </svg>
+                <span>Salvar Apontamento de Produção</span>
+              </button>
+            </form>
+          </div>
+
+          <!-- Coluna 2 (5 col): Registrar Parada + Lista Rápida de Paradas Ativas -->
+          <div class="lg:col-span-5 space-y-6">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6">
+              <div class="flex items-center gap-3 mb-5 pb-4 border-b border-slate-100">
+                <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/>
+                  </svg>
+                </div>
+                <div>
+                  <h2 class="text-base font-extrabold text-slate-900">Registrar Ocorrência de Parada</h2>
+                  <p class="text-xs text-slate-500">Aciona o cronômetro de indisponibilidade ao vivo</p>
+                </div>
+              </div>
+
+              <form id="stopForm" class="space-y-4">
+                <div>
+                  <label for="stopWorker" class="block text-xs font-bold text-slate-700 mb-1.5">Operador Responsável *</label>
+                  <input id="stopWorker" type="text" required placeholder="Ex.: João Pereira" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500" />
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label for="stopShift" class="block text-xs font-bold text-slate-700 mb-1.5">Turno *</label>
+                    <select id="stopShift" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-rose-500">
+                      <option value="1º Turno">1º Turno</option>
+                      <option value="2º Turno">2º Turno</option>
+                      <option value="3º Turno">3º Turno</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label for="stopMachine" class="block text-xs font-bold text-slate-700 mb-1.5">Máquina Disponível *</label>
+                    <select id="stopMachine" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-rose-500"></select>
+                  </div>
+                </div>
+
+                <div>
+                  <label for="stopReasonPreset" class="block text-xs font-bold text-slate-700 mb-1.5">Categoria da Parada</label>
+                  <select id="stopReasonPreset" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-rose-500">
+                    <option value="">-- Selecione uma categoria --</option>
+                    <option value="Falha Mecânica">Falha Mecânica</option>
+                    <option value="Falha Elétrica / Automação">Falha Elétrica / Automação</option>
+                    <option value="Setup / Troca de Ferramenta">Setup / Troca de Ferramenta</option>
+                    <option value="Falta de Matéria-Prima">Falta de Matéria-Prima</option>
+                    <option value="Ajuste de Qualidade / Processo">Ajuste de Qualidade / Processo</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label for="stopReason" class="block text-xs font-bold text-slate-700 mb-1.5">Motivo Detalhado *</label>
+                  <textarea id="stopReason" rows="2" required placeholder="Descreva a ocorrência..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"></textarea>
+                </div>
+
+                <button id="startStopBtn" type="submit" class="w-full px-5 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-bold shadow-xs transition">
+                  Iniciar Parada Agora
+                </button>
+              </form>
+            </div>
+
+            <!-- Lista Rápida de Máquinas Paradas para Encerramento em 1 Clique -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-bold text-slate-900">Paradas Ativas (Encerramento Rápido)</h3>
+                <span id="activeStopsCountBadge" class="px-2 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-700">0</span>
+              </div>
+              <div id="quickActiveStopsList" class="space-y-2.5"></div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           VIEW 4: HISTÓRICO & AUDITORIA
+      ====================================================================== -->
+      <section id="view-history" class="hidden space-y-6">
+        <!-- Sub-abas de Histórico -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+          <div class="inline-flex p-1 rounded-xl bg-slate-100">
+            <button type="button" id="subTabProdBtn" onclick="switchHistorySubTab('prod')" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-white text-slate-900 shadow-xs transition">
+              Apontamentos de Produção (OEE)
+            </button>
+            <button type="button" id="subTabStopsBtn" onclick="switchHistorySubTab('stops')" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
+              Paradas Encerradas (MTTR)
+            </button>
+          </div>
+
+          <button type="button" onclick="exportCurrentHistoryCsv()" class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-bold transition">
+            <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/>
+            </svg>
+            <span>Exportar CSV</span>
+          </button>
+        </div>
+
+        <!-- Sub-seção A: Histórico de Produção -->
+        <div id="historySubProd" class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 class="text-base font-extrabold text-slate-900">Auditoria de Apontamentos de Produção</h2>
+              <p class="text-xs text-slate-500">Registros detalhados por turno com peças boas, refugos e pilares do OEE</p>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2.5 w-full sm:w-auto">
+              <select id="historyProdShiftFilter" class="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-slate-50">
+                <option value="ALL">Todos os Turnos</option>
+                <option value="1º Turno">1º Turno</option>
+                <option value="2º Turno">2º Turno</option>
+                <option value="3º Turno">3º Turno</option>
+              </select>
+              <input id="historyProdSearch" type="search" placeholder="Buscar operador ou máquina..." class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm w-full sm:w-64" />
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[940px]">
+              <thead>
+                <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th class="py-3 px-3 rounded-tl-lg">Data/Hora</th>
+                  <th class="py-3 px-3">Turno</th>
+                  <th class="py-3 px-3">Operador</th>
+                  <th class="py-3 px-3">Máquina</th>
+                  <th class="py-3 px-3 text-right">Prog / Parada</th>
+                  <th class="py-3 px-3 text-right">Boas</th>
+                  <th class="py-3 px-3 text-right">Refugo</th>
+                  <th class="py-3 px-3 text-right">Disp.</th>
+                  <th class="py-3 px-3 text-right">Veloc.</th>
+                  <th class="py-3 px-3 text-right">Qualid.</th>
+                  <th class="py-3 px-3 text-right">OEE</th>
+                  <th class="py-3 px-3 text-center rounded-tr-lg">Ação</th>
+                </tr>
+              </thead>
+              <tbody id="historyProdRows" class="divide-y divide-slate-100 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Sub-seção B: Histórico de Paradas -->
+        <div id="historySubStops" class="hidden bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 class="text-base font-extrabold text-slate-900">Histórico de Paradas Encerradas (MTTR)</h2>
+              <p class="text-xs text-slate-500">Ocorrências finalizadas com cálculo de tempo médio de reparo</p>
+            </div>
+            <input id="historyStopSearch" type="search" placeholder="Buscar máquina, motivo, operador..." class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm w-full sm:w-72" />
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[780px]">
+              <thead>
+                <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th class="py-3 px-3 rounded-tl-lg">Máquina</th>
+                  <th class="py-3 px-3">Turno</th>
+                  <th class="py-3 px-3">Motivo</th>
+                  <th class="py-3 px-3">Responsável</th>
+                  <th class="py-3 px-3">Início</th>
+                  <th class="py-3 px-3">Término</th>
+                  <th class="py-3 px-3 text-right rounded-tr-lg">Duração (MTTR)</th>
+                </tr>
+              </thead>
+              <tbody id="historyStopRows" class="divide-y divide-slate-100 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           VIEW 5: MÁQUINAS & LINHAS (CADASTRO & PARÂMETROS)
+      ====================================================================== -->
+      <section id="view-machines" class="hidden space-y-6">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900">Ativos Industriais & Linhas de Produção</h2>
+            <p class="text-xs text-slate-500">Gerencie os equipamentos cadastrados, tags e velocidades nominais padrão (pç/h)</p>
+          </div>
+          <button type="button" onclick="openMachineModal()" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-xs transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
+            </svg>
+            <span>Adicionar Nova Máquina</span>
+          </button>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[700px]">
+              <thead>
+                <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th class="py-3.5 px-4">Código / Tag</th>
+                  <th class="py-3.5 px-4">Equipamento / Linha</th>
+                  <th class="py-3.5 px-4 text-right">Capacidade Nominal</th>
+                  <th class="py-3.5 px-4 text-center">Status Atual</th>
+                  <th class="py-3.5 px-4 text-right">OEE Acumulado</th>
+                  <th class="py-3.5 px-4 text-center">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="machinesTableRows" class="divide-y divide-slate-100 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Footer Discreto -->
+    <footer class="border-t border-slate-200 bg-white mt-auto">
+      <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+        <span><strong>OEE Pulse</strong> • Plataforma SaaS de Gestão à Vista Industrial</span>
+        <span>Persistência local sincronizada automaticamente no navegador</span>
+      </div>
+    </footer>
+
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * 1. CONFIGURAÇÃO, PERSISTÊNCIA (painel_gestao_vista_dados_v2) E DADOS DEMO
+     * =========================================================================
+     */
+    const STORAGE_KEY = "painel_gestao_vista_dados_v2";
+    const LEGACY_KEYS = ["painel_gestao_vista_oee_v2", "painel_gestao_vista_dados_v1"];
+
+    function createSeedData() {
+      const now = Date.now();
+      const hour = 3600 * 1000;
+      const min = 60 * 1000;
+
+      return {
+        machines: [
+          { id: "CNC-01", name: "Torno CNC 01", nominalRate: 120, status: "operando", stop: null },
+          { id: "PRS-02", name: "Prensa Hidráulica 02", nominalRate: 150, status: "operando", stop: null },
+          {
+            id: "USI-03",
+            name: "Centro de Usinagem 03",
+            nominalRate: 100,
+            status: "parada",
+            stop: {
+              id: "STP_LIVE_1",
+              start: new Date(now - 16 * min).toISOString(),
+              reason: "Ajuste de Qualidade / Processo: Calibração de ferramenta de acabamento",
+              worker: "Mariana Costa",
+              shift: "2º Turno"
+            }
+          },
+          { id: "MNT-04", name: "Linha de Montagem 04", nominalRate: 200, status: "operando", stop: null }
+        ],
+        history: [
+          {
+            machineId: "CNC-01",
+            machine: "Torno CNC 01",
+            shift: "1º Turno",
+            reason: "Setup / Troca de Ferramenta",
+            worker: "Carlos Silva",
+            start: new Date(now - 8 * hour).toISOString(),
+            end: new Date(now - 7.5 * hour).toISOString(),
+            mttrMs: 30 * min
+          },
+          {
+            machineId: "PRS-02",
+            machine: "Prensa Hidráulica 02",
+            shift: "1º Turno",
+            reason: "Falha Mecânica: Troca de vedação hidráulica",
+            worker: "Roberto Alves",
+            start: new Date(now - 6 * hour).toISOString(),
+            end: new Date(now - 5.25 * hour).toISOString(),
+            mttrMs: 45 * min
+          },
+          {
+            machineId: "MNT-04",
+            machine: "Linha de Montagem 04",
+            shift: "2º Turno",
+            reason: "Falta de Matéria-Prima: Abastecimento de subconjunto",
+            worker: "Fernanda Lima",
+            start: new Date(now - 3 * hour).toISOString(),
+            end: new Date(now - 2.7 * hour).toISOString(),
+            mttrMs: 18 * min
+          },
+          {
+            machineId: "USI-03",
+            machine: "Centro de Usinagem 03",
+            shift: "3º Turno",
+            reason: "Falha Elétrica / Automação: Sensor de fim de curso",
+            worker: "João Pereira",
+            start: new Date(now - 12 * hour).toISOString(),
+            end: new Date(now - 11.3 * hour).toISOString(),
+            mttrMs: 42 * min
+          }
+        ],
+        productions: [
+          {
+            id: "PR01",
+            timestamp: new Date(now - 9 * hour).toISOString(),
+            shift: "3º Turno",
+            operator: "João Pereira",
+            machineId: "CNC-01",
+            machineName: "Torno CNC 01",
+            plannedMinutes: 480,
+            downtimeMinutes: 35,
+            nominalRate: 120,
+            goodPieces: 815,
+            defectPieces: 16,
+            notes: "Operação estável durante a madrugada"
+          },
+          {
+            id: "PR02",
+            timestamp: new Date(now - 7 * hour).toISOString(),
+            shift: "1º Turno",
+            operator: "Carlos Silva",
+            machineId: "CNC-01",
+            machineName: "Torno CNC 01",
+            plannedMinutes: 480,
+            downtimeMinutes: 30,
+            nominalRate: 120,
+            goodPieces: 850,
+            defectPieces: 10,
+            notes: "Setup concluído dentro da meta"
+          },
+          {
+            id: "PR03",
+            timestamp: new Date(now - 5 * hour).toISOString(),
+            shift: "1º Turno",
+            operator: "Roberto Alves",
+            machineId: "PRS-02",
+            machineName: "Prensa Hidráulica 02",
+            plannedMinutes: 480,
+            downtimeMinutes: 45,
+            nominalRate: 150,
+            goodPieces: 970,
+            defectPieces: 32,
+            notes: "Ajuste de pressão após manutenção"
+          },
+          {
+            id: "PR04",
+            timestamp: new Date(now - 4 * hour).toISOString(),
+            shift: "1º Turno",
+            operator: "Ana Souza",
+            machineId: "MNT-04",
+            machineName: "Linha de Montagem 04",
+            plannedMinutes: 480,
+            downtimeMinutes: 15,
+            nominalRate: 200,
+            goodPieces: 1460,
+            defectPieces: 14,
+            notes: "Alta produtividade na linha"
+          },
+          {
+            id: "PR05",
+            timestamp: new Date(now - 2 * hour).toISOString(),
+            shift: "2º Turno",
+            operator: "Fernanda Lima",
+            machineId: "MNT-04",
+            machineName: "Linha de Montagem 04",
+            plannedMinutes: 480,
+            downtimeMinutes: 18,
+            nominalRate: 200,
+            goodPieces: 1475,
+            defectPieces: 11,
+            notes: "Turno sem anomalias críticas"
+          },
+          {
+            id: "PR06",
+            timestamp: new Date(now - 1 * hour).toISOString(),
+            shift: "2º Turno",
+            operator: "Mariana Costa",
+            machineId: "USI-03",
+            machineName: "Centro de Usinagem 03",
+            plannedMinutes: 480,
+            downtimeMinutes: 50,
+            nominalRate: 100,
+            goodPieces: 630,
+            defectPieces: 24,
+            notes: "Recalibração de ferramenta realizada"
+          }
+        ]
+      };
+    }
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.machines)) {
+            parsed.history = Array.isArray(parsed.history) ? parsed.history : [];
+            parsed.productions = Array.isArray(parsed.productions) ? parsed.productions : [];
+            parsed.machines = parsed.machines.map(m => ({ nominalRate: 100, ...m }));
+            return parsed;
+          }
+        }
+        // Compatibilidade com chaves anteriores
+        for (const legacyKey of LEGACY_KEYS) {
+          const legacyRaw = localStorage.getItem(legacyKey);
+          if (legacyRaw) {
+            const legacy = JSON.parse(legacyRaw);
+            if (Array.isArray(legacy.machines) && legacy.machines.length > 0) {
+              const migrated = {
+                machines: legacy.machines.map(m => ({ nominalRate: 100, ...m })),
+                history: Array.isArray(legacy.history) ? legacy.history : [],
+                productions: Array.isArray(legacy.productions) ? legacy.productions : []
+              };
+              saveData(migrated);
+              return migrated;
+            }
+          }
+        }
+      } catch (err) {
+        console.warn("Falha ao ler localStorage:", err);
+      }
+      const seeded = createSeedData();
+      saveData(seeded);
+      return seeded;
+    }
+
+    function saveData(target = state.data) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(target));
+      } catch (err) {
+        showToast("Erro ao salvar localmente no navegador.", "error");
+      }
+    }
+
+    const state = {
+      data: loadData(),
+      activeView: "dashboard",
+      historySubTab: "prod",
+      filters: {
+        shift: "ALL",
+        operator: "ALL",
+        machine: "ALL"
+      },
+      searches: {
+        prodShift: "ALL",
+        prodQuery: "",
+        stopQuery: ""
+      },
+      charts: {
+        pillars: null,
+        production: null,
+        trend: null,
+        pareto: null
+      }
+    };
+
+    const $ = id => document.getElementById(id);
+
+    /**
+     * =========================================================================
+     * 2. UTILITÁRIOS DE FORMATAÇÃO, SEGURANÇA E FEEDBACK VISUAL
+     * =========================================================================
+     */
+    const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
+
+    const fmtPct = v => `${(Number.isFinite(v) ? v : 0).toFixed(1).replace(".", ",")}%`;
+    const fmtInt = v => Math.round(Number.isFinite(v) ? v : 0).toLocaleString("pt-BR");
+    const fmtDateTime = iso => {
+      if (!iso) return "--";
+      return new Date(iso).toLocaleString("pt-BR", {
+        day: "2-digit", month: "2-digit", year: "2-digit",
+        hour: "2-digit", minute: "2-digit"
+      });
+    };
+
+    function fmtDuration(ms) {
+      const totalSec = Math.max(0, Math.floor(ms / 1000));
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      const pad = n => String(n).padStart(2, "0");
+      return `${pad(h)}:${pad(m)}:${pad(s)}`;
+    }
+
+    function showToast(message, type = "info") {
+      const container = $("toastContainer");
+      const toast = document.createElement("div");
+      const styles = {
+        success: "bg-emerald-900 text-white border-emerald-700",
+        error: "bg-rose-900 text-white border-rose-700",
+        info: "bg-slate-900 text-white border-slate-700"
+      };
+      toast.className = `pointer-events-auto flex items-center justify-between gap-3 px-4 py-3 rounded-xl border shadow-lg text-sm font-medium transition-all duration-300 ${styles[type] || styles.info}`;
+      toast.innerHTML = `<span>${esc(message)}</span><button type="button" class="text-white/70 hover:text-white font-bold text-xs">✕</button>`;
+      toast.querySelector("button").onclick = () => toast.remove();
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.classList.add("opacity-0", "translate-y-2");
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+
+    function showConfirm({ title, message, confirmText = "Confirmar", danger = false }) {
+      return new Promise(resolve => {
+        const modal = $("confirmModal");
+        $("confirmTitle").textContent = title;
+        $("confirmMessage").textContent = message;
+        const okBtn = $("confirmOkBtn");
+        const cancelBtn = $("confirmCancelBtn");
+        okBtn.textContent = confirmText;
+        okBtn.className = danger
+          ? "px-4 py-2 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 shadow-xs transition"
+          : "px-4 py-2 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 shadow-xs transition";
+
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+
+        const cleanup = res => {
+          modal.classList.add("hidden");
+          modal.classList.remove("flex");
+          okBtn.onclick = null;
+          cancelBtn.onclick = null;
+          resolve(res);
+        };
+
+        okBtn.onclick = () => cleanup(true);
+        cancelBtn.onclick = () => cleanup(false);
+      });
+    }
+
+    /**
+     * =========================================================================
+     * 3. NAVEGAÇÃO SAAS (SIDEBAR, TOPBAR, MODAIS)
+     * =========================================================================
+     */
+    const VIEW_META = {
+      dashboard: { breadcrumb: "Dashboard OEE", title: "Dashboard Executivo de OEE" },
+      live: { breadcrumb: "Monitoramento ao Vivo", title: "Chão de Fábrica em Tempo Real" },
+      operator: { breadcrumb: "Painel do Operador", title: "Apontamento de Produção & Paradas" },
+      history: { breadcrumb: "Histórico & Auditoria", title: "Auditoria de Produção e MTTR" },
+      machines: { breadcrumb: "Máquinas & Linhas", title: "Gestão de Ativos Industriais" }
+    };
+
+    function toggleSidebar(open) {
+      const sidebar = $("appSidebar");
+      const backdrop = $("sidebarBackdrop");
+      if (open) {
+        sidebar.classList.remove("-translate-x-full");
+        backdrop.classList.remove("hidden");
+      } else {
+        sidebar.classList.add("-translate-x-full");
+        backdrop.classList.add("hidden");
+      }
+    }
+
+    function switchView(viewName) {
+      if (!VIEW_META[viewName]) return;
+      state.activeView = viewName;
+
+      Object.keys(VIEW_META).forEach(v => {
+        const el = $(`view-${v}`);
+        if (el) el.classList.toggle("hidden", v !== viewName);
+      });
+
+      document.querySelectorAll(".nav-item").forEach(btn => {
+        const isActive = btn.dataset.view === viewName;
+        btn.className = isActive
+          ? "nav-item active w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold transition bg-blue-600 text-white shadow-xs"
+          : "nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/70 transition";
+      });
+
+      $("topbarBreadcrumb").textContent = VIEW_META[viewName].breadcrumb;
+      $("topbarTitle").textContent = VIEW_META[viewName].title;
+
+      toggleSidebar(false);
+
+      if (viewName === "dashboard") {
+        const { filteredProductions, filteredStops } = getFilteredData();
+        renderCharts(filteredProductions, filteredStops);
+      }
+    }
+
+    function openMachineModal() {
+      $("machineModal").classList.remove("hidden");
+      $("machineModal").classList.add("flex");
+      $("modalMachineName").focus();
+    }
+
+    function closeMachineModal() {
+      $("machineModal").classList.add("hidden");
+      $("machineModal").classList.remove("flex");
+    }
+
+    function switchHistorySubTab(sub) {
+      state.historySubTab = sub;
+      const isProd = sub === "prod";
+      $("historySubProd").classList.toggle("hidden", !isProd);
+      $("historySubStops").classList.toggle("hidden", isProd);
+
+      $("subTabProdBtn").className = isProd
+        ? "px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-white text-slate-900 shadow-xs transition"
+        : "px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition";
+
+      $("subTabStopsBtn").className = !isProd
+        ? "px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-white text-slate-900 shadow-xs transition"
+        : "px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition";
+    }
+
+    /**
+     * =========================================================================
+     * 4. MOTOR DE CÁLCULO INDUSTRIAL DE OEE
+     * =========================================================================
+     */
+    function calculateRecordOee(rec) {
+      const planned = Math.max(0, Number(rec.plannedMinutes) || 0);
+      const downtime = Math.min(planned, Math.max(0, Number(rec.downtimeMinutes) || 0));
+      const operatingMin = Math.max(0, planned - downtime);
+      const nominalRate = Math.max(1, Number(rec.nominalRate) || 100);
+      const good = Math.max(0, Number(rec.goodPieces) || 0);
+      const defect = Math.max(0, Number(rec.defectPieces) || 0);
+      const totalPieces = good + defect;
+
+      const availability = planned > 0 ? (operatingMin / planned) * 100 : 0;
+      const theoreticalPieces = (operatingMin / 60) * nominalRate;
+      const performance = theoreticalPieces > 0 ? Math.min(100, (totalPieces / theoreticalPieces) * 100) : 0;
+      const quality = totalPieces > 0 ? (good / totalPieces) * 100 : 0;
+      const oee = (availability / 100) * (performance / 100) * (quality / 100) * 100;
+
+      return {
+        planned, downtime, operatingMin, good, defect, totalPieces,
+        theoreticalPieces, availability, performance, quality, oee
+      };
+    }
+
+    function calculateAggregatedOee(records) {
+      if (!records.length) {
+        return {
+          count: 0, plannedMin: 0, downtimeMin: 0, operatingMin: 0,
+          goodPieces: 0, defectPieces: 0, totalPieces: 0,
+          realRatePerHour: 0, avgNominalRate: 0,
+          availability: 0, performance: 0, quality: 0, oee: 0
+        };
+      }
+
+      let plannedMin = 0, downtimeMin = 0, operatingMin = 0;
+      let goodPieces = 0, defectPieces = 0, theoreticalTotal = 0, weightedNominal = 0;
+
+      records.forEach(r => {
+        const c = calculateRecordOee(r);
+        plannedMin += c.planned;
+        downtimeMin += c.downtime;
+        operatingMin += c.operatingMin;
+        goodPieces += c.good;
+        defectPieces += c.defect;
+        theoreticalTotal += c.theoreticalPieces;
+        weightedNominal += (Number(r.nominalRate) || 100) * c.operatingMin;
+      });
+
+      const totalPieces = goodPieces + defectPieces;
+      const availability = plannedMin > 0 ? (operatingMin / plannedMin) * 100 : 0;
+      const performance = theoreticalTotal > 0 ? Math.min(100, (totalPieces / theoreticalTotal) * 100) : 0;
+      const quality = totalPieces > 0 ? (goodPieces / totalPieces) * 100 : 0;
+      const oee = (availability / 100) * (performance / 100) * (quality / 100) * 100;
+
+      const opHours = operatingMin / 60;
+      const realRatePerHour = opHours > 0 ? totalPieces / opHours : 0;
+      const avgNominalRate = operatingMin > 0 ? weightedNominal / operatingMin : 0;
+
+      return {
+        count: records.length, plannedMin, downtimeMin, operatingMin,
+        goodPieces, defectPieces, totalPieces,
+        realRatePerHour, avgNominalRate,
+        availability, performance, quality, oee
+      };
+    }
+
+    function getOeeClassification(pct, hasData = true) {
+      if (!hasData) {
+        return { label: "Sem dados", badge: "bg-slate-100 text-slate-600", bar: "bg-slate-400", text: "text-slate-900" };
+      }
+      if (pct >= 85) {
+        return { label: "Classe Mundial", badge: "bg-emerald-100 text-emerald-800", bar: "bg-emerald-500", text: "text-emerald-700" };
+      }
+      if (pct >= 65) {
+        return { label: "Aceitável", badge: "bg-amber-100 text-amber-800", bar: "bg-amber-500", text: "text-amber-700" };
+      }
+      return { label: "Crítico", badge: "bg-rose-100 text-rose-800", bar: "bg-rose-500", text: "text-rose-700" };
+    }
+
+    /**
+     * =========================================================================
+     * 5. FILTRAGEM E RENDERIZAÇÃO DOS VIEWS
+     * =========================================================================
+     */
+    function getFilteredData() {
+      const { shift, operator, machine } = state.filters;
+
+      const filteredProductions = state.data.productions.filter(p => {
+        if (shift !== "ALL" && p.shift !== shift) return false;
+        if (operator !== "ALL" && p.operator !== operator) return false;
+        if (machine !== "ALL" && p.machineId !== machine) return false;
+        return true;
+      });
+
+      const filteredStops = state.data.history.filter(h => {
+        if (shift !== "ALL" && (h.shift || "1º Turno") !== shift) return false;
+        if (operator !== "ALL" && h.worker !== operator) return false;
+        if (machine !== "ALL") {
+          const mObj = state.data.machines.find(m => m.id === machine);
+          if (h.machineId !== machine && (!mObj || h.machine !== mObj.name)) return false;
+        }
+        return true;
+      });
+
+      return { filteredProductions, filteredStops };
+    }
+
+    function syncFiltersAndBadges() {
+      // Badges da Sidebar
+      const globalAgg = calculateAggregatedOee(state.data.productions);
+      $("sidebarOeeBadge").textContent = `${globalAgg.oee.toFixed(0)}%`;
+
+      const stoppedCount = state.data.machines.filter(m => m.status === "parada").length;
+      const stoppedBadge = $("sidebarStoppedBadge");
+      stoppedBadge.textContent = stoppedCount;
+      stoppedBadge.classList.toggle("hidden", stoppedCount === 0);
+
+      $("sidebarHistoryBadge").textContent = state.data.productions.length + state.data.history.length;
+      $("sidebarMachinesBadge").textContent = state.data.machines.length;
+
+      // Selects de filtro do Dashboard
+      const opSel = $("filterOperator");
+      const macSel = $("filterMachine");
+      const prevOp = state.filters.operator;
+      const prevMac = state.filters.machine;
+
+      const opSet = new Set();
+      state.data.productions.forEach(p => { if (p.operator) opSet.add(p.operator); });
+      state.data.history.forEach(h => { if (h.worker && h.worker !== "Não informado") opSet.add(h.worker); });
+      const operators = Array.from(opSet).sort((a, b) => a.localeCompare(b, "pt-BR"));
+
+      opSel.innerHTML = `<option value="ALL">Todos os Operadores</option>` +
+        operators.map(op => `<option value="${esc(op)}">${esc(op)}</option>`).join("");
+      opSel.value = operators.includes(prevOp) ? prevOp : "ALL";
+      state.filters.operator = opSel.value;
+
+      macSel.innerHTML = `<option value="ALL">Todas as Máquinas</option>` +
+        state.data.machines.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("");
+      macSel.value = state.data.machines.some(m => m.id === prevMac) ? prevMac : "ALL";
+      state.filters.machine = macSel.value;
+    }
+
+    function renderDashboardView(filteredProductions, filteredStops) {
+      const agg = calculateAggregatedOee(filteredProductions);
+      const hasData = agg.count > 0;
+
+      const activeParts = [];
+      if (state.filters.shift !== "ALL") activeParts.push(state.filters.shift);
+      if (state.filters.operator !== "ALL") activeParts.push(`Operador: ${state.filters.operator}`);
+      if (state.filters.machine !== "ALL") {
+        const m = state.data.machines.find(x => x.id === state.filters.machine);
+        if (m) activeParts.push(m.name);
+      }
+      $("filterSummaryText").textContent = activeParts.length
+        ? `Filtro ativo: ${activeParts.join(" • ")}`
+        : "Todos os turnos, operadores e máquinas";
+
+      // KPI 1: OEE
+      const oeeCls = getOeeClassification(agg.oee, hasData);
+      $("kpiOeeValue").textContent = fmtPct(agg.oee);
+      $("kpiOeeValue").className = `text-3xl font-extrabold tabular-nums ${oeeCls.text}`;
+      $("kpiOeeBadge").textContent = oeeCls.label;
+      $("kpiOeeBadge").className = `px-2 py-0.5 rounded-full text-[11px] font-bold ${oeeCls.badge}`;
+      $("kpiOeeBar").style.width = `${Math.min(100, Math.max(0, agg.oee))}%`;
+      $("kpiOeeBar").className = `h-full rounded-full transition-all duration-500 ${oeeCls.bar}`;
+      $("kpiOeeRecords").textContent = `${agg.count} ${agg.count === 1 ? "turno" : "turnos"}`;
+
+      // KPI 2: Disponibilidade
+      const availCls = getOeeClassification(agg.availability, hasData);
+      $("kpiAvailValue").textContent = fmtPct(agg.availability);
+      $("kpiAvailBadge").textContent = hasData ? (agg.availability >= 90 ? "Ótima" : agg.availability >= 80 ? "Regular" : "Baixa") : "--";
+      $("kpiAvailBadge").className = `px-2 py-0.5 rounded-full text-[11px] font-bold ${availCls.badge}`;
+      $("kpiAvailSub1").textContent = `Operando: ${fmtInt(agg.operatingMin)} min`;
+      $("kpiAvailSub2").textContent = `Parado: ${fmtInt(agg.downtimeMin)} min`;
+      $("kpiAvailBar").style.width = `${Math.min(100, Math.max(0, agg.availability))}%`;
+
+      // KPI 3: Velocidade
+      const perfCls = getOeeClassification(agg.performance, hasData);
+      $("kpiPerfValue").textContent = fmtPct(agg.performance);
+      $("kpiPerfBadge").textContent = hasData ? (agg.performance >= 90 ? "No Ritmo" : agg.performance >= 75 ? "Moderada" : "Lenta") : "--";
+      $("kpiPerfBadge").className = `px-2 py-0.5 rounded-full text-[11px] font-bold ${perfCls.badge}`;
+      $("kpiPerfSub1").textContent = `Real: ${fmtInt(agg.realRatePerHour)} pç/h`;
+      $("kpiPerfSub2").textContent = `Meta: ${fmtInt(agg.avgNominalRate)} pç/h`;
+      $("kpiPerfBar").style.width = `${Math.min(100, Math.max(0, agg.performance))}%`;
+
+      // KPI 4: Qualidade
+      const qualCls = getOeeClassification(agg.quality, hasData);
+      $("kpiQualValue").textContent = fmtPct(agg.quality);
+      $("kpiQualBadge").textContent = hasData ? (agg.quality >= 98 ? "Excelente" : agg.quality >= 92 ? "Atenção" : "Refugo Alto") : "--";
+      $("kpiQualBadge").className = `px-2 py-0.5 rounded-full text-[11px] font-bold ${qualCls.badge}`;
+      $("kpiQualSub1").textContent = `Boas: ${fmtInt(agg.goodPieces)} pç`;
+      $("kpiQualSub2").textContent = `Refugo: ${fmtInt(agg.defectPieces)} pç`;
+      $("kpiQualBar").style.width = `${Math.min(100, Math.max(0, agg.quality))}%`;
+
+      // Resumo de Volume
+      $("volGoodPieces").textContent = `${fmtInt(agg.goodPieces)} un.`;
+      $("volDefectPieces").textContent = `${fmtInt(agg.defectPieces)} un.`;
+      $("volTotalDowntime").textContent = `${fmtInt(agg.downtimeMin)} min`;
+
+      renderCharts(filteredProductions, filteredStops);
+    }
+
+    function renderCharts(filteredProductions, filteredStops) {
+      if (typeof Chart === "undefined") return;
+      const agg = calculateAggregatedOee(filteredProductions);
+
+      // 1. Radar Chart: Pilares do OEE vs Benchmark
+      const ctxPillars = $("chartOeePillars");
+      if (ctxPillars) {
+        if (state.charts.pillars) state.charts.pillars.destroy();
+        state.charts.pillars = new Chart(ctxPillars, {
+          type: "radar",
+          data: {
+            labels: ["Disponibilidade (%)", "Velocidade (%)", "Qualidade (%)", "OEE Global (%)"],
+            datasets: [
+              {
+                label: "Desempenho Atual",
+                data: [
+                  Number(agg.availability.toFixed(1)),
+                  Number(agg.performance.toFixed(1)),
+                  Number(agg.quality.toFixed(1)),
+                  Number(agg.oee.toFixed(1))
+                ],
+                backgroundColor: "rgba(37, 99, 235, 0.18)",
+                borderColor: "#2563eb",
+                pointBackgroundColor: "#2563eb",
+                borderWidth: 2.5
+              },
+              {
+                label: "Meta Classe Mundial (85%)",
+                data: [90, 95, 99, 85],
+                backgroundColor: "rgba(16, 185, 129, 0.07)",
+                borderColor: "#10b981",
+                borderDash: [5, 5],
+                pointRadius: 2,
+                borderWidth: 1.5
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              r: {
+                min: 0,
+                max: 100,
+                ticks: { stepSize: 25, font: { size: 10 }, backdropColor: "transparent" },
+                pointLabels: { font: { size: 11, weight: "600" }, color: "#334155" },
+                grid: { color: "#e2e8f0" }
+              }
+            },
+            plugins: {
+              legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } }
+            }
+          }
+        });
+      }
+
+      // 2. Stacked Bar Chart: Peças Boas vs Defeituosas por Máquina
+      const ctxProd = $("chartProductionByMachine");
+      if (ctxProd) {
+        if (state.charts.production) state.charts.production.destroy();
+        const targetMachines = state.filters.machine === "ALL"
+          ? state.data.machines
+          : state.data.machines.filter(m => m.id === state.filters.machine);
+
+        const labels = targetMachines.map(m => m.name);
+        const goodData = targetMachines.map(m =>
+          filteredProductions.filter(p => p.machineId === m.id).reduce((s, p) => s + (Number(p.goodPieces) || 0), 0)
+        );
+        const defectData = targetMachines.map(m =>
+          filteredProductions.filter(p => p.machineId === m.id).reduce((s, p) => s + (Number(p.defectPieces) || 0), 0)
+        );
+
+        state.charts.production = new Chart(ctxProd, {
+          type: "bar",
+          data: {
+            labels,
+            datasets: [
+              { label: "Peças Boas", data: goodData, backgroundColor: "#10b981", borderRadius: 6 },
+              { label: "Peças Defeituosas", data: defectData, backgroundColor: "#f43f5e", borderRadius: 6 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: { stacked: true, grid: { display: false }, ticks: { font: { size: 11 } } },
+              y: { stacked: true, beginAtZero: true, grid: { color: "#f1f5f9" }, ticks: { font: { size: 11 } } }
+            },
+            plugins: {
+              legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } }
+            }
+          }
+        });
+      }
+
+      // 3. Line/Area Chart: Evolução Temporal
+      const ctxTrend = $("chartOeeTrend");
+      if (ctxTrend) {
+        if (state.charts.trend) state.charts.trend.destroy();
+        const ordered = [...filteredProductions].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+        const labels = ordered.map(p => `${p.shift.replace(" Turno", "T")} • ${p.machineId}`);
+        const calcs = ordered.map(calculateRecordOee);
+
+        state.charts.trend = new Chart(ctxTrend, {
+          type: "line",
+          data: {
+            labels: labels.length ? labels : ["Sem dados"],
+            datasets: [
+              {
+                label: "OEE (%)",
+                data: calcs.length ? calcs.map(c => Number(c.oee.toFixed(1))) : [0],
+                borderColor: "#2563eb",
+                backgroundColor: "rgba(37, 99, 235, 0.14)",
+                fill: true,
+                tension: 0.35,
+                borderWidth: 2.5
+              },
+              {
+                label: "Disponibilidade (%)",
+                data: calcs.length ? calcs.map(c => Number(c.availability.toFixed(1))) : [0],
+                borderColor: "#10b981",
+                tension: 0.35,
+                borderWidth: 1.8
+              },
+              {
+                label: "Velocidade (%)",
+                data: calcs.length ? calcs.map(c => Number(c.performance.toFixed(1))) : [0],
+                borderColor: "#f59e0b",
+                tension: 0.35,
+                borderWidth: 1.8
+              },
+              {
+                label: "Qualidade (%)",
+                data: calcs.length ? calcs.map(c => Number(c.quality.toFixed(1))) : [0],
+                borderColor: "#6366f1",
+                tension: 0.35,
+                borderWidth: 1.8
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: { grid: { display: false }, ticks: { font: { size: 10 } } },
+              y: { min: 0, max: 105, grid: { color: "#f1f5f9" }, ticks: { font: { size: 11 } } }
+            },
+            plugins: {
+              legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } }
+            }
+          }
+        });
+      }
+
+      // 4. Pareto Horizontal Bar Chart: Motivos de Parada
+      const ctxPareto = $("chartStopsPareto");
+      if (ctxPareto) {
+        if (state.charts.pareto) state.charts.pareto.destroy();
+        const map = {};
+        filteredStops.forEach(s => {
+          const key = String(s.reason || "Não especificado").split(":")[0].trim();
+          const mins = Math.max(1, Math.round((Number(s.mttrMs) || 0) / 60000));
+          map[key] = (map[key] || 0) + mins;
+        });
+
+        const sorted = Object.entries(map).sort((a, b) => b[1] - a[1]).slice(0, 6);
+
+        state.charts.pareto = new Chart(ctxPareto, {
+          type: "bar",
+          data: {
+            labels: sorted.length ? sorted.map(x => x[0]) : ["Nenhuma parada registrada"],
+            datasets: [
+              {
+                label: "Tempo Parado (min)",
+                data: sorted.length ? sorted.map(x => x[1]) : [0],
+                backgroundColor: ["#e11d48", "#f43f5e", "#fb7185", "#fda4af", "#fecdd3", "#ffe4e6"],
+                borderRadius: 6
+              }
+            ]
+          },
+          options: {
+            indexAxis: "y",
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: { beginAtZero: true, grid: { color: "#f1f5f9" }, ticks: { font: { size: 11 } } },
+              y: { grid: { display: false }, ticks: { font: { size: 11 } } }
+            },
+            plugins: { legend: { display: false } }
+          }
+        });
+      }
+    }
+
+    function renderLiveMonitoringView() {
+      const machines = state.data.machines;
+      const history = state.data.history;
+
+      $("liveTotalMachines").textContent = machines.length;
+      $("liveRunningMachines").textContent = machines.filter(m => m.status === "operando").length;
+      $("liveStoppedMachines").textContent = machines.filter(m => m.status === "parada").length;
+
+      if (history.length > 0) {
+        const totalMs = history.reduce((acc, s) => acc + (Number(s.mttrMs) || 0), 0);
+        $("liveMttrAvg").textContent = fmtDuration(totalMs / history.length);
+      } else {
+        $("liveMttrAvg").textContent = "00:00:00";
+      }
+
+      $("liveMachinesGrid").innerHTML = machines.length
+        ? machines.map(m => {
+            const isStopped = m.status === "parada";
+            const mProds = state.data.productions.filter(p => p.machineId === m.id);
+            const agg = calculateAggregatedOee(mProds);
+            const oeeCls = getOeeClassification(agg.oee, agg.count > 0);
+
+            return `
+              <article class="bg-white rounded-2xl border ${isStopped ? "border-rose-300 ring-1 ring-rose-100" : "border-slate-200"} shadow-xs overflow-hidden flex flex-col justify-between">
+                <div>
+                  <div class="h-1.5 w-full ${isStopped ? "bg-rose-500" : "bg-emerald-500"}"></div>
+                  <div class="p-5">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">${esc(m.id)}</span>
+                        <h3 class="text-base font-extrabold text-slate-900 mt-0.5">${esc(m.name)}</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Capacidade: ${fmtInt(m.nominalRate || 100)} pç/h</p>
+                      </div>
+                      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${isStopped ? "bg-rose-100 text-rose-800" : "bg-emerald-100 text-emerald-800"}">
+                        <span class="w-2 h-2 rounded-full ${isStopped ? "bg-rose-600 pulse-dot" : "bg-emerald-600"}"></span>
+                        ${isStopped ? "PARADA" : "OPERANDO"}
+                      </span>
+                    </div>
+
+                    ${isStopped ? `
+                      <div class="mt-4 p-3.5 rounded-xl bg-rose-50 border border-rose-200/80 space-y-2">
+                        <div class="flex items-center justify-between text-[11px] font-bold text-rose-700">
+                          <span>CRONÔMETRO MTTR AO VIVO</span>
+                          <span>${esc(m.stop.shift || "Turno atual")}</span>
+                        </div>
+                        <p class="text-xs text-slate-800 font-medium leading-relaxed">${esc(m.stop.reason)}</p>
+                        <div class="pt-1 flex items-baseline justify-between border-t border-rose-200/60">
+                          <span class="text-[11px] text-slate-500">Operador: <strong>${esc(m.stop.worker)}</strong></span>
+                          <span class="text-xl font-extrabold text-rose-700 tabular-nums live-timer" data-start="${esc(m.stop.start)}">${fmtDuration(Date.now() - new Date(m.stop.start))}</span>
+                        </div>
+                      </div>
+                    ` : `
+                      <div class="mt-4 p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                        <div class="flex items-center justify-between text-xs">
+                          <span class="text-slate-500 font-medium">OEE Acumulado</span>
+                          <span class="font-extrabold tabular-nums ${oeeCls.text}">${agg.count > 0 ? fmtPct(agg.oee) : "Sem apont."}</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 mt-2.5 pt-2.5 border-t border-slate-200/70 text-[11px]">
+                          <div>
+                            <span class="text-slate-400 block">Peças Boas</span>
+                            <span class="font-bold text-emerald-700 tabular-nums">${fmtInt(agg.goodPieces)} un.</span>
+                          </div>
+                          <div>
+                            <span class="text-slate-400 block">Defeituosas</span>
+                            <span class="font-bold text-rose-600 tabular-nums">${fmtInt(agg.defectPieces)} un.</span>
+                          </div>
+                        </div>
+                      </div>
+                    `}
+                  </div>
+                </div>
+
+                <div class="px-5 pb-5 pt-1 flex items-center gap-2">
+                  ${isStopped ? `
+                    <button type="button" onclick="handleResumeMachine('${esc(m.id)}')" class="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition">
+                      Encerrar Parada Imediatamente
+                    </button>
+                  ` : `
+                    <button type="button" onclick="quickGoToProduction('${esc(m.id)}')" class="flex-1 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                      + Apontar Turno
+                    </button>
+                    <button type="button" onclick="quickGoToStop('${esc(m.id)}')" class="py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition">
+                      Registrar Parada
+                    </button>
+                  `}
+                </div>
+              </article>
+            `;
+          }).join("")
+        : `<div class="col-span-full bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-400">Nenhuma máquina cadastrada.</div>`;
+    }
+
+    function renderOperatorView() {
+      const machines = state.data.machines;
+
+      // Select de Produção
+      const prodSelect = $("prodMachine");
+      const prevProd = prodSelect.value;
+      prodSelect.innerHTML = machines.map(m =>
+        `<option value="${esc(m.id)}">${esc(m.name)} (${fmtInt(m.nominalRate || 100)} pç/h)</option>`
+      ).join("");
+      if (machines.some(m => m.id === prevProd)) prodSelect.value = prevProd;
+      updateNominalRateFromMachine();
+
+      // Select de Paradas
+      const stopSelect = $("stopMachine");
+      const prevStop = stopSelect.value;
+      stopSelect.innerHTML = machines.map(m =>
+        `<option value="${esc(m.id)}" ${m.status === "parada" ? "disabled" : ""}>${esc(m.name)} ${m.status === "parada" ? "(já parada)" : ""}</option>`
+      ).join("");
+      if (machines.some(m => m.id === prevStop && m.status !== "parada")) stopSelect.value = prevStop;
+      $("startStopBtn").disabled = !machines.some(m => m.status === "operando");
+
+      // Lista rápida de paradas ativas
+      const stoppedMachines = machines.filter(m => m.status === "parada" && m.stop);
+      $("activeStopsCountBadge").textContent = stoppedMachines.length;
+
+      $("quickActiveStopsList").innerHTML = stoppedMachines.length
+        ? stoppedMachines.map(m => `
+            <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-extrabold text-slate-900 truncate">${esc(m.name)}</span>
+                  <span class="text-[11px] font-bold text-rose-700 tabular-nums live-timer" data-start="${esc(m.stop.start)}">${fmtDuration(Date.now() - new Date(m.stop.start))}</span>
+                </div>
+                <p class="text-[11px] text-slate-600 truncate mt-0.5">${esc(m.stop.reason)}</p>
+              </div>
+              <button type="button" onclick="handleResumeMachine('${esc(m.id)}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0 transition">
+                Encerrar
+              </button>
+            </div>
+          `).join("")
+        : `<p class="text-xs text-slate-400 text-center py-4">Nenhuma máquina parada no momento.</p>`;
+    }
+
+    function updateNominalRateFromMachine() {
+      const mId = $("prodMachine").value;
+      const m = state.data.machines.find(x => x.id === mId);
+      if (m) $("prodNominalRate").value = m.nominalRate || 100;
+      updateLivePreview();
+    }
+
+    function updateLivePreview() {
+      const calc = calculateRecordOee({
+        plannedMinutes: $("prodPlannedMin").value,
+        downtimeMinutes: $("prodDowntimeMin").value,
+        nominalRate: $("prodNominalRate").value,
+        goodPieces: $("prodGoodPieces").value,
+        defectPieces: $("prodDefectPieces").value
+      });
+      $("previewAvail").textContent = fmtPct(calc.availability);
+      $("previewPerf").textContent = fmtPct(calc.performance);
+      $("previewQual").textContent = fmtPct(calc.quality);
+      $("previewOee").textContent = fmtPct(calc.oee);
+    }
+
+    function renderHistoryView() {
+      // 1. Produção
+      const sortedProds = [...state.data.productions].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+      const shiftFilter = state.searches.prodShift;
+      const qProd = state.searches.prodQuery.toLowerCase().trim();
+
+      const filteredProds = sortedProds.filter(p => {
+        if (shiftFilter !== "ALL" && p.shift !== shiftFilter) return false;
+        if (qProd) {
+          const hay = `${p.operator} ${p.machineName} ${p.machineId} ${p.notes || ""}`.toLowerCase();
+          if (!hay.includes(qProd)) return false;
+        }
+        return true;
+      });
+
+      $("historyProdRows").innerHTML = filteredProds.length
+        ? filteredProds.map(p => {
+            const c = calculateRecordOee(p);
+            const oeeCls = getOeeClassification(c.oee, true);
+            return `
+              <tr class="hover:bg-slate-50/80 transition">
+                <td class="py-3 px-3 text-xs text-slate-500 tabular-nums">${fmtDateTime(p.timestamp)}</td>
+                <td class="py-3 px-3 font-semibold text-slate-700">${esc(p.shift)}</td>
+                <td class="py-3 px-3 font-medium text-slate-800">${esc(p.operator)}</td>
+                <td class="py-3 px-3 font-medium text-slate-700">${esc(p.machineName || p.machineId)}</td>
+                <td class="py-3 px-3 text-right text-xs text-slate-500 tabular-nums">${fmtInt(c.planned)}m / <span class="text-rose-600">${fmtInt(c.downtime)}m</span></td>
+                <td class="py-3 px-3 text-right font-bold text-emerald-700 tabular-nums">${fmtInt(c.good)}</td>
+                <td class="py-3 px-3 text-right font-bold text-rose-600 tabular-nums">${fmtInt(c.defect)}</td>
+                <td class="py-3 px-3 text-right tabular-nums text-slate-600">${fmtPct(c.availability)}</td>
+                <td class="py-3 px-3 text-right tabular-nums text-slate-600">${fmtPct(c.performance)}</td>
+                <td class="py-3 px-3 text-right tabular-nums text-slate-600">${fmtPct(c.quality)}</td>
+                <td class="py-3 px-3 text-right">
+                  <span class="px-2 py-0.5 rounded-full text-xs font-extrabold tabular-nums ${oeeCls.badge}">${fmtPct(c.oee)}</span>
+                </td>
+                <td class="py-3 px-3 text-center">
+                  <button type="button" onclick="handleDeleteProduction('${esc(p.id)}')" title="Excluir apontamento" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/>
+                    </svg>
+                  </button>
+                </td>
+              </tr>
+            `;
+          }).join("")
+        : `<tr><td colspan="12" class="py-8 text-center text-sm text-slate-400">Nenhum apontamento encontrado.</td></tr>`;
+
+      // 2. Paradas
+      const qStop = state.searches.stopQuery.toLowerCase().trim();
+      const filteredStops = qStop
+        ? state.data.history.filter(h =>
+            `${h.machine} ${h.shift} ${h.reason} ${h.worker}`.toLowerCase().includes(qStop)
+          )
+        : state.data.history;
+
+      $("historyStopRows").innerHTML = filteredStops.length
+        ? filteredStops.map(h => `
+            <tr class="hover:bg-slate-50/80 transition">
+              <td class="py-3 px-3 font-bold text-slate-800">${esc(h.machine)}</td>
+              <td class="py-3 px-3 text-xs font-semibold text-slate-600">${esc(h.shift || "1º Turno")}</td>
+              <td class="py-3 px-3 text-slate-700">${esc(h.reason)}</td>
+              <td class="py-3 px-3 text-slate-600">${esc(h.worker)}</td>
+              <td class="py-3 px-3 text-xs text-slate-500 tabular-nums">${fmtDateTime(h.start)}</td>
+              <td class="py-3 px-3 text-xs text-slate-500 tabular-nums">${fmtDateTime(h.end)}</td>
+              <td class="py-3 px-3 text-right font-extrabold text-slate-900 tabular-nums">${fmtDuration(h.mttrMs)}</td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="7" class="py-8 text-center text-sm text-slate-400">Nenhuma parada encerrada encontrada.</td></tr>`;
+    }
+
+    function renderMachinesView() {
+      $("machinesTableRows").innerHTML = state.data.machines.length
+        ? state.data.machines.map(m => {
+            const isStopped = m.status === "parada";
+            const prods = state.data.productions.filter(p => p.machineId === m.id);
+            const agg = calculateAggregatedOee(prods);
+            const oeeCls = getOeeClassification(agg.oee, agg.count > 0);
+
+            return `
+              <tr class="hover:bg-slate-50/80 transition">
+                <td class="py-3.5 px-4 font-mono text-xs font-bold text-slate-600">${esc(m.id)}</td>
+                <td class="py-3.5 px-4 font-bold text-slate-900">${esc(m.name)}</td>
+                <td class="py-3.5 px-4 text-right tabular-nums text-slate-700 font-medium">${fmtInt(m.nominalRate || 100)} pç/h</td>
+                <td class="py-3.5 px-4 text-center">
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${isStopped ? "bg-rose-100 text-rose-800" : "bg-emerald-100 text-emerald-800"}">
+                    <span class="w-1.5 h-1.5 rounded-full ${isStopped ? "bg-rose-600" : "bg-emerald-600"}"></span>
+                    ${isStopped ? "Parada" : "Em Operação"}
+                  </span>
+                </td>
+                <td class="py-3.5 px-4 text-right">
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold tabular-nums ${oeeCls.badge}">${agg.count > 0 ? fmtPct(agg.oee) : "Sem dados"}</span>
+                </td>
+                <td class="py-3.5 px-4 text-center">
+                  <button type="button" onclick="handleDeleteMachine('${esc(m.id)}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 transition">
+                    Remover
+                  </button>
+                </td>
+              </tr>
+            `;
+          }).join("")
+        : `<tr><td colspan="6" class="py-8 text-center text-sm text-slate-400">Nenhuma máquina cadastrada.</td></tr>`;
+    }
+
+    function renderAll() {
+      syncFiltersAndBadges();
+      const { filteredProductions, filteredStops } = getFilteredData();
+
+      renderDashboardView(filteredProductions, filteredStops);
+      renderLiveMonitoringView();
+      renderOperatorView();
+      renderHistoryView();
+      renderMachinesView();
+    }
+
+    /**
+     * =========================================================================
+     * 6. AÇÕES DE NEGÓCIO E EXPORTAÇÃO CSV
+     * =========================================================================
+     */
+    window.quickGoToProduction = function(machineId) {
+      switchView("operator");
+      $("prodMachine").value = machineId;
+      updateNominalRateFromMachine();
+      $("prodWorker").focus();
+    };
+
+    window.quickGoToStop = function(machineId) {
+      switchView("operator");
+      $("stopMachine").value = machineId;
+      $("stopWorker").focus();
+    };
+
+    window.handleResumeMachine = async function(machineId) {
+      const m = state.data.machines.find(x => x.id === machineId);
+      if (!m || !m.stop) return;
+
+      const ok = await showConfirm({
+        title: `Encerrar parada: ${m.name}`,
+        message: "O tempo de indisponibilidade será registrado no histórico MTTR e a máquina retornará para Em Operação.",
+        confirmText: "Confirmar Retomada"
+      });
+      if (!ok) return;
+
+      const endIso = new Date().toISOString();
+      const mttrMs = Math.max(1000, new Date(endIso) - new Date(m.stop.start));
+
+      state.data.history.unshift({
+        machineId: m.id,
+        machine: m.name,
+        shift: m.stop.shift || "1º Turno",
+        reason: m.stop.reason,
+        worker: m.stop.worker,
+        start: m.stop.start,
+        end: endIso,
+        mttrMs
+      });
+
+      m.status = "operando";
+      m.stop = null;
+
+      saveData();
+      renderAll();
+      showToast(`${m.name} retornou à operação!`, "success");
+    };
+
+    window.handleDeleteProduction = async function(prodId) {
+      const ok = await showConfirm({
+        title: "Excluir apontamento de produção?",
+        message: "Os indicadores de OEE serão recalculados automaticamente.",
+        confirmText: "Excluir",
+        danger: true
+      });
+      if (!ok) return;
+
+      state.data.productions = state.data.productions.filter(p => p.id !== prodId);
+      saveData();
+      renderAll();
+      showToast("Registro removido.", "info");
+    };
+
+    window.handleDeleteMachine = async function(machineId) {
+      if (state.data.machines.length <= 1) {
+        showToast("Mantenha pelo menos uma máquina cadastrada na planta.", "error");
+        return;
+      }
+      const ok = await showConfirm({
+        title: "Remover equipamento?",
+        message: "A máquina será removida do cadastro ativo (o histórico anterior será preservado).",
+        confirmText: "Remover",
+        danger: true
+      });
+      if (!ok) return;
+
+      state.data.machines = state.data.machines.filter(m => m.id !== machineId);
+      saveData();
+      renderAll();
+      showToast("Equipamento removido.", "info");
+    };
+
+    window.exportCurrentHistoryCsv = function() {
+      let csvContent = "";
+      let filename = "";
+
+      if (state.historySubTab === "prod") {
+        filename = `historico_oee_producao_${new Date().toISOString().slice(0, 10)}.csv`;
+        const headers = ["Data/Hora", "Turno", "Operador", "Maquina", "Tempo_Prog_Min", "Parada_Min", "Pecas_Boas", "Pecas_Defeituosas", "Disponibilidade_%", "Velocidade_%", "Qualidade_%", "OEE_%"];
+        const rows = state.data.productions.map(p => {
+          const c = calculateRecordOee(p);
+          return [
+            fmtDateTime(p.timestamp),
+            p.shift,
+            `"${p.operator}"`,
+            `"${p.machineName || p.machineId}"`,
+            c.planned,
+            c.downtime,
+            c.good,
+            c.defect,
+            c.availability.toFixed(1),
+            c.performance.toFixed(1),
+            c.quality.toFixed(1),
+            c.oee.toFixed(1)
+          ].join(";");
+        });
+        csvContent = "\uFEFF" + [headers.join(";"), ...rows].join("\n");
+      } else {
+        filename = `historico_paradas_mttr_${new Date().toISOString().slice(0, 10)}.csv`;
+        const headers = ["Maquina", "Turno", "Motivo", "Responsavel", "Inicio", "Fim", "Duracao_MTTR"];
+        const rows = state.data.history.map(h => [
+          `"${h.machine}"`,
+          h.shift || "1º Turno",
+          `"${h.reason}"`,
+          `"${h.worker}"`,
+          fmtDateTime(h.start),
+          fmtDateTime(h.end),
+          fmtDuration(h.mttrMs)
+        ].join(";"));
+        csvContent = "\uFEFF" + [headers.join(";"), ...rows].join("\n");
+      }
+
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("Arquivo CSV exportado com sucesso!", "success");
+    };
+
+    /**
+     * =========================================================================
+     * 7. EVENT LISTENERS E BOOTSTRAP
+     * =========================================================================
+     */
+    function initEvents() {
+      // Navegação Sidebar
+      document.querySelectorAll(".nav-item").forEach(btn => {
+        btn.addEventListener("click", () => switchView(btn.dataset.view));
+      });
+
+      // Modal Nova Máquina
+      $("modalMachineForm").addEventListener("submit", e => {
+        e.preventDefault();
+        const name = $("modalMachineName").value.trim();
+        const rawCode = $("modalMachineCode").value.trim().toUpperCase();
+        const rate = Math.max(1, parseInt($("modalMachineRate").value, 10) || 100);
+
+        if (!name) {
+          showToast("Informe o nome do equipamento.", "error");
+          return;
+        }
+        const id = rawCode || `MAQ-${String(state.data.machines.length + 1).padStart(2, "0")}`;
+        if (state.data.machines.some(m => m.id === id)) {
+          showToast("Já existe uma máquina com este código/tag.", "error");
+          return;
+        }
+
+        state.data.machines.push({ id, name, nominalRate: rate, status: "operando", stop: null });
+        saveData();
+        $("modalMachineName").value = "";
+        $("modalMachineCode").value = "";
+        $("modalMachineRate").value = "120";
+        closeMachineModal();
+        renderAll();
+        showToast(`Máquina "${name}" cadastrada!`, "success");
+      });
+
+      // Filtros do Dashboard
+      $("filterShift").addEventListener("change", e => {
+        state.filters.shift = e.target.value;
+        renderAll();
+      });
+      $("filterOperator").addEventListener("change", e => {
+        state.filters.operator = e.target.value;
+        renderAll();
+      });
+      $("filterMachine").addEventListener("change", e => {
+        state.filters.machine = e.target.value;
+        renderAll();
+      });
+      $("clearFiltersBtn").addEventListener("click", () => {
+        state.filters = { shift: "ALL", operator: "ALL", machine: "ALL" };
+        $("filterShift").value = "ALL";
+        $("filterOperator").value = "ALL";
+        $("filterMachine").value = "ALL";
+        renderAll();
+        showToast("Filtros redefinidos.", "info");
+      });
+
+      // Formulário de Produção
+      $("prodMachine").addEventListener("change", updateNominalRateFromMachine);
+      ["prodPlannedMin", "prodDowntimeMin", "prodNominalRate", "prodGoodPieces", "prodDefectPieces"].forEach(id => {
+        $(id).addEventListener("input", updateLivePreview);
+      });
+
+      $("syncDowntimeBtn").addEventListener("click", () => {
+        const mId = $("prodMachine").value;
+        const shift = $("prodShift").value;
+        const mObj = state.data.machines.find(m => m.id === mId);
+        const matches = state.data.history.filter(h =>
+          (h.machineId === mId || (mObj && h.machine === mObj.name)) &&
+          (h.shift || "1º Turno") === shift
+        );
+        const totalMin = Math.round(matches.reduce((s, h) => s + (Number(h.mttrMs) || 0), 0) / 60000);
+        $("prodDowntimeMin").value = totalMin;
+        updateLivePreview();
+        showToast(`${totalMin} min de paradas importados para ${shift}.`, "info");
+      });
+
+      $("productionForm").addEventListener("submit", e => {
+        e.preventDefault();
+        const operator = $("prodWorker").value.trim();
+        const shift = $("prodShift").value;
+        const machineId = $("prodMachine").value;
+        const plannedMinutes = parseInt($("prodPlannedMin").value, 10);
+        const downtimeMinutes = parseInt($("prodDowntimeMin").value, 10) || 0;
+        const nominalRate = parseInt($("prodNominalRate").value, 10) || 100;
+        const goodPieces = parseInt($("prodGoodPieces").value, 10);
+        const defectPieces = parseInt($("prodDefectPieces").value, 10) || 0;
+        const notes = $("prodNotes").value.trim();
+
+        if (!operator) return showToast("Informe o nome do operador.", "error");
+        if (downtimeMinutes > plannedMinutes) return showToast("A parada não pode ser maior que o tempo programado.", "error");
+        if (!Number.isFinite(goodPieces) || goodPieces < 0) return showToast("Informe as peças boas produzidas.", "error");
+
+        const machineObj = state.data.machines.find(m => m.id === machineId);
+        state.data.productions.unshift({
+          id: "PR" + Date.now(),
+          timestamp: new Date().toISOString(),
+          shift,
+          operator,
+          machineId,
+          machineName: machineObj ? machineObj.name : machineId,
+          plannedMinutes,
+          downtimeMinutes,
+          nominalRate,
+          goodPieces,
+          defectPieces,
+          notes
+        });
+
+        saveData();
+        $("prodGoodPieces").value = "";
+        $("prodDefectPieces").value = "0";
+        $("prodNotes").value = "";
+        updateLivePreview();
+        renderAll();
+        showToast("Apontamento salvo! Dashboard OEE atualizado.", "success");
+      });
+
+      // Formulário de Parada
+      $("stopReasonPreset").addEventListener("change", e => {
+        if (e.target.value && !$("stopReason").value.trim()) {
+          $("stopReason").value = `${e.target.value}: `;
+          $("stopReason").focus();
+        }
+      });
+
+      $("stopForm").addEventListener("submit", e => {
+        e.preventDefault();
+        const worker = $("stopWorker").value.trim();
+        const shift = $("stopShift").value;
+        const machineId = $("stopMachine").value;
+        const reason = $("stopReason").value.trim();
+
+        const machine = state.data.machines.find(m => m.id === machineId);
+        if (!machine) return showToast("Selecione uma máquina disponível.", "error");
+        if (machine.status === "parada") return showToast("Esta máquina já está parada.", "error");
+        if (!reason) return showToast("Descreva o motivo da parada.", "error");
+
+        machine.status = "parada";
+        machine.stop = {
+          id: "STP" + Date.now(),
+          start: new Date().toISOString(),
+          reason,
+          worker: worker || "Não informado",
+          shift
+        };
+
+        saveData();
+        $("stopReason").value = "";
+        $("stopReasonPreset").value = "";
+        renderAll();
+        showToast(`Parada iniciada na ${machine.name}!`, "error");
+      });
+
+      // Buscas no Histórico
+      $("historyProdShiftFilter").addEventListener("change", e => {
+        state.searches.prodShift = e.target.value;
+        renderHistoryView();
+      });
+      $("historyProdSearch").addEventListener("input", e => {
+        state.searches.prodQuery = e.target.value;
+        renderHistoryView();
+      });
+      $("historyStopSearch").addEventListener("input", e => {
+        state.searches.stopQuery = e.target.value;
+        renderHistoryView();
+      });
+
+      // Reset Demo
+      $("resetDemoBtn").addEventListener("click", async () => {
+        const ok = await showConfirm({
+          title: "Carregar dados de demonstração?",
+          message: "Os dados atuais serão substituídos pelos registros de exemplo da plataforma OEE Pulse.",
+          confirmText: "Restaurar Demo",
+          danger: true
+        });
+        if (!ok) return;
+        state.data = createSeedData();
+        saveData();
+        renderAll();
+        showToast("Dados de demonstração carregados!", "success");
+      });
+
+      // Sincronização multi-aba
+      window.addEventListener("storage", e => {
+        if (e.key === STORAGE_KEY) {
+          state.data = loadData();
+          renderAll();
+        }
+      });
+
+      // Relógio e cronômetros MTTR ao vivo
+      setInterval(() => {
+        $("liveClock").textContent = new Date().toLocaleString("pt-BR", {
+          day: "2-digit", month: "2-digit",
+          hour: "2-digit", minute: "2-digit", second: "2-digit"
+        });
+        document.querySelectorAll(".live-timer").forEach(el => {
+          if (el.dataset.start) {
+            el.textContent = fmtDuration(Date.now() - new Date(el.dataset.start));
+          }
+        });
+      }, 1000);
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      initEvents();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
